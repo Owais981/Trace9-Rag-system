@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Trace9® AI Assistant</title>
+
+{% if not initialized %}
+<meta http-equiv="refresh" content="3">
+{% endif %}
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0a0c10;
+  --surface:   #111318;
+  --border:    #1e2230;
+  --accent:    #00e5ff;
+  --accent2:   #7c3aed;
+  --text:      #e2e8f0;
+  --muted:     #64748b;
+  --success:   #10b981;
+  --error:     #ef4444;
+  --warning:   #f59e0b;
+  --radius:    12px;
+  --font-ui:   -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Consolas', 'Courier New', monospace;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+/* HEADER */
+header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 32px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(10,12,16,0.9);
+}
+
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; color: #000;
+  font-family: var(--font-mono);
+}
+.logo-text { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+.logo-text span { color: var(--accent); }
+
+.status-badge {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12px; font-family: var(--font-mono);
+  background: var(--surface);
+}
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--muted);
+}
+.status-badge.ready .status-dot {
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+}
+.status-badge.loading .status-dot {
+  background: var(--warning);
+  animation: pulse 1s infinite;
+}
+.status-badge.error .status-dot { background: var(--error); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* MAIN */
+main {
+  position: relative; z-index: 1;
+  flex: 1; display: flex; flex-direction: column;
+  max-width: 820px; width: 100%;
+  margin: 0 auto; padding: 32px 24px 130px; gap: 16px;
+}
+
+/* WELCOME */
+.welcome { text-align: center; padding: 48px 24px 32px; }
+.welcome h1 {
+  font-size: clamp(28px, 5vw, 42px); font-weight: 800;
+  line-height: 1.1; letter-spacing: -1px; margin-bottom: 12px;
+}
+.welcome h1 em { font-style: normal; color: var(--accent); }
+.welcome p {
+  color: var(--muted); font-size: 15px;
+  max-width: 480px; margin: 0 auto 28px; line-height: 1.6;
+}
+
+/* INIT BANNER */
+.init-banner {
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.25);
+  border-radius: var(--radius);
+  padding: 14px 20px;
+  font-size: 13px; font-family: var(--font-mono);
+  color: #fcd34d; text-align: center;
+  animation: pulse 2s infinite;
+}
+
+/* STATS */
+.stats {
+  display: flex; gap: 12px; justify-content: center;
+  flex-wrap: wrap; margin-bottom: 16px;
+}
+.stat {
+  padding: 8px 16px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface);
+  font-size: 12px; font-family: var(--font-mono); color: var(--muted);
+}
+.stat strong { color: var(--accent); }
+
+/* SUGGESTIONS */
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.suggestion-btn {
+  padding: 8px 16px; border: 1px solid var(--border);
+  border-radius: 8px; background: transparent;
+  color: var(--text); font-family: var(--font-ui);
+  font-size: 13px; cursor: pointer; transition: all 0.2s;
+}
+.suggestion-btn:hover {
+  border-color: var(--accent); color: var(--accent);
+  background: rgba(0,229,255,0.05);
+}
+
+/* MESSAGES */
+#messages { display: flex; flex-direction: column; gap: 16px; }
+
+.msg { display: flex; gap: 12px; animation: fadeUp 0.3s ease; }
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(10px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.msg-avatar {
+  width: 32px; height: 32px; border-radius: 8px;
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; font-family: var(--font-mono);
+}
+.msg.user .msg-avatar { background: var(--accent2); color: #fff; }
+.msg.bot  .msg-avatar {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #000;
+}
+
+.msg-body { flex: 1; min-width: 0; }
+.msg-name {
+  font-size: 11px; font-family: var(--font-mono);
+  color: var(--muted); margin-bottom: 6px;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.msg-content {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px;
+  font-size: 14px; line-height: 1.7; color: var(--text);
+  white-space: pre-wrap;
+}
+.msg.user .msg-content {
+  background: rgba(124,58,237,0.1);
+  border-color: rgba(124,58,237,0.3);
+}
+
+/* CURSOR blink */
+.cursor {
+  display: inline-block;
+  width: 2px; height: 16px;
+  background: var(--accent);
+  margin-left: 2px;
+  vertical-align: middle;
+  animation: blink 0.8s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* STEPS PANEL */
+.steps-panel {
+  background: rgba(0,229,255,0.03);
+  border: 1px solid rgba(0,229,255,0.1);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  display: flex; flex-direction: column; gap: 4px;
+  margin-top: 8px;
+}
+.step-item { color: var(--muted); }
+.step-item.running { color: var(--warning); }
+.step-item.done    { color: var(--success); }
+
+/* SOURCES */
+.sources { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.sources-label {
+  font-size: 11px; font-family: var(--font-mono);
+  color: var(--muted); text-transform: uppercase;
+  letter-spacing: 1px; margin-bottom: 4px;
+}
+.source-item {
+  background: rgba(0,229,255,0.04);
+  border: 1px solid rgba(0,229,255,0.12);
+  border-radius: 8px; padding: 8px 12px;
+  font-size: 12px; font-family: var(--font-mono);
+  color: var(--muted); display: flex; gap: 10px; align-items: flex-start;
+}
+.source-score { color: var(--accent); font-weight: 500; flex-shrink: 0; }
+
+.timing {
+  font-size: 11px; font-family: var(--font-mono);
+  color: var(--muted); margin-top: 8px;
+}
+
+/* TYPING */
+.typing .msg-content {
+  display: flex; gap: 6px; align-items: center; padding: 16px 20px;
+}
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); animation: bounce 1.2s infinite;
+}
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce {
+  0%,80%,100% { transform:scale(0.6); opacity:0.4; }
+  40%          { transform:scale(1);   opacity:1; }
+}
+
+/* INPUT BAR */
+.input-bar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+  background: rgba(10,12,16,0.95);
+  border-top: 1px solid var(--border); padding: 16px 24px;
+}
+.input-inner {
+  max-width: 820px; margin: 0 auto;
+  display: flex; gap: 10px; align-items: flex-end;
+}
+#question {
+  flex: 1; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 13px 18px; color: var(--text);
+  font-family: var(--font-ui); font-size: 14px;
+  outline: none; resize: none;
+  min-height: 48px; max-height: 140px;
+  transition: border-color 0.2s; line-height: 1.5;
+}
+#question:focus        { border-color: var(--accent); }
+#question::placeholder { color: var(--muted); }
+
+#send-btn {
+  width: 48px; height: 48px; border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: opacity 0.2s, transform 0.1s;
+}
+#send-btn:hover    { opacity: 0.9; }
+#send-btn:active   { transform: scale(0.95); }
+#send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+#send-btn svg      { width: 20px; height: 20px; }
+
+.error-msg {
+  background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+  color: #fca5a5; border-radius: var(--radius);
+  padding: 12px 16px; font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">T9</div>
+    <div class="logo-text">Trace9<span>®</span> AI</div>
+  </div>
+
+  {% if initialized %}
+  <div class="status-badge ready">
+    <div class="status-dot"></div>
+    <span>Online</span>
+  </div>
+  {% elif error %}
+  <div class="status-badge error">
+    <div class="status-dot"></div>
+    <span>Error</span>
+  </div>
+  {% else %}
+  <div class="status-badge loading">
+    <div class="status-dot"></div>
+    <span>Initializing...</span>
+  </div>
+  {% endif %}
+</header>
+
+<main>
+  <div class="welcome" id="welcome">
+    <h1>Ask anything about<br/><em>Trace9®</em></h1>
+    <p>AI-powered assistant for the Trace9® IT monitoring platform.
+       Ask about features, modules, licensing, integrations, and more.</p>
+
+    {% if not initialized and not error %}
+    <div class="init-banner">
+      ⏳ System is loading knowledge base. Page refreshes automatically...
+    </div>
+
+    {% elif error %}
+    <div class="error-msg">❌ {{ error }}</div>
+
+    {% else %}
+    <div class="stats">
+      <div class="stat">Chunks: <strong>{{ chunks }}</strong></div>
+      <div class="stat">Vectors: <strong>{{ vectors }}</strong></div>
+      <div class="stat">Model: <strong>{{ model.split(':')[0] }}</strong></div>
+    </div>
+
+    <div class="suggestions" style="margin-top:20px">
+      <button class="suggestion-btn" onclick="askQuestion('What is Trace9 used for?')">What is Trace9?</button>
+      <button class="suggestion-btn" onclick="askQuestion('What modules does Trace9 offer?')">Modules</button>
+      <button class="suggestion-btn" onclick="askQuestion('What are the Trace9 licensing options?')">Licensing</button>
+      <button class="suggestion-btn" onclick="askQuestion('Does Trace9 support multi-tenancy?')">Multi-tenancy</button>
+      <button class="suggestion-btn" onclick="askQuestion('How does Trace9 predict failures?')">AI Predictions</button>
+      <button class="suggestion-btn" onclick="askQuestion('What protocols does Trace9 support?')">Protocols</button>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <div id="messages"></div>
+</main>
+
+<div class="input-bar">
+  <div class="input-inner">
+    <textarea id="question" rows="1"
+      placeholder="Ask about Trace9® features, modules, licensing…"
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"></textarea>
+    <button id="send-btn" onclick="sendQuestion()" title="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"/>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+var isLoading = false;
+var sysReady  = {{ 'true' if initialized else 'false' }};
+
+// ─────────────────────────────────────────
+// MAIN SEND — streaming version
+// ─────────────────────────────────────────
+function sendQuestion() {
+  var input = document.getElementById('question');
+  var q     = input.value.trim();
+  if (!q || isLoading) return;
+
+  document.getElementById('welcome').style.display = 'none';
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  appendUserMsg(q);
+
+  // ── Create bot message shell
+  var msgId      = 'msg-' + Date.now();
+  var stepsId    = 'steps-' + Date.now();
+  var contentId  = 'content-' + Date.now();
+  var sourcesId  = 'sources-' + Date.now();
+  var timingId   = 'timing-' + Date.now();
+
+  document.getElementById('messages').insertAdjacentHTML('beforeend',
+    '<div class="msg bot" id="' + msgId + '">' +
+      '<div class="msg-avatar">T9</div>' +
+      '<div class="msg-body">' +
+        '<div class="msg-name">Trace9 AI</div>' +
+        '<div class="steps-panel" id="' + stepsId + '">' +
+          '<div class="step-item" id="s1">⏸ Step 1: Embedding + Retrieval</div>' +
+          '<div class="step-item" id="s2">⏸ Step 2: Context Build</div>' +
+          '<div class="step-item" id="s3">⏸ Step 3: Prompt Build</div>' +
+          '<div class="step-item" id="s4">⏸ Step 4: LLM Generating...</div>' +
+          '<div class="step-item" id="s5">⏸ Step 5: Sources Build</div>' +
+        '</div>' +
+        '<div class="msg-content" id="' + contentId + '"><span class="cursor"></span></div>' +
+        '<div id="' + sourcesId + '"></div>' +
+        '<div class="timing" id="' + timingId + '"></div>' +
+      '</div>' +
+    '</div>'
+  );
+  scrollBottom();
+
+  var t0 = Date.now();
+
+  // ── SSE fetch
+  fetch('/ask/stream', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ question: q })
+  }).then(function(response) {
+    var reader  = response.body.getReader();
+    var decoder = new TextDecoder();
+    var buffer  = '';
+
+    function read() {
+      reader.read().then(function(result) {
+        if (result.done) {
+          finishStreaming(contentId);
+          isLoading = false;
+          document.getElementById('send-btn').disabled = false;
+          document.getElementById('question').focus();
+          return;
+        }
+
+        buffer += decoder.decode(result.value, { stream: true });
+        var lines = buffer.split('\n');
+        buffer = lines.pop(); // incomplete line rakh lo
+
+        lines.forEach(function(line) {
+          if (!line.startsWith('data: ')) return;
+          try {
+            var data = JSON.parse(line.slice(6));
+            handleEvent(data, stepsId, contentId, sourcesId, timingId, t0);
+          } catch(e) {}
+        });
+
+        scrollBottom();
+        read();
+      });
+    }
+    read();
+
+  }).catch(function(err) {
+    appendError('Network error: ' + err.message);
+    isLoading = false;
+    document.getElementById('send-btn').disabled = false;
+  });
+}
+
+// ─────────────────────────────────────────
+// EVENT HANDLER
+// ─────────────────────────────────────────
+function handleEvent(data, stepsId, contentId, sourcesId, timingId, t0) {
+
+  // ── Step update
+  if (data.event === 'step') {
+    var el = document.getElementById('s' + data.step);
+    if (!el) return;
+    if (data.status === 'running') {
+      el.className   = 'step-item running';
+      el.textContent = '⏳ Step ' + data.step + ': ' + data.label + '...';
+    } else {
+      el.className   = 'step-item done';
+      el.textContent = '✅ ' + data.label + ' — ' + data.time + 's' +
+                       (data.detail ? ' (' + data.detail + ')' : '');
+    }
+  }
+
+  // ── Token — word by word
+  if (data.event === 'token') {
+    var box    = document.getElementById(contentId);
+    var cursor = box.querySelector('.cursor');
+    // cursor se pehle token insert karo
+    var span   = document.createElement('span');
+    span.textContent = data.token;
+    box.insertBefore(span, cursor);
+  }
+
+  // ── Final result
+  if (data.event === 'result') {
+    var elapsed = ((Date.now() - t0) / 1000).toFixed(2);
+
+    // Sources
+    var srcEl = document.getElementById(sourcesId);
+    if (data.sources && data.sources.length) {
+      var srcHtml = '<div class="sources"><div class="sources-label">Sources matched</div>';
+      data.sources.forEach(function(s) {
+        srcHtml += '<div class="source-item">' +
+          '<span class="source-score">' + s.relevance + '</span>' +
+          '<span>' + escHtml(s.content) + '</span>' +
+          '</div>';
+      });
+      srcHtml += '</div>';
+      srcEl.innerHTML = srcHtml;
+    }
+
+    // Timing
+    var tEl = document.getElementById(timingId);
+    tEl.innerHTML =
+      '⚡ Total: ' + elapsed + 's' +
+      ' | Embedding: ' + data.timing.embedding + 's' +
+      ' | LLM: ' + data.timing.llm + 's';
+  }
+}
+
+// ─────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────
+function finishStreaming(contentId) {
+  var box    = document.getElementById(contentId);
+  var cursor = box.querySelector('.cursor');
+  if (cursor) cursor.remove();
+}
+
+function askQuestion(q) {
+  document.getElementById('question').value = q;
+  sendQuestion();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendQuestion();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+
+function appendUserMsg(text) {
+  document.getElementById('messages').insertAdjacentHTML('beforeend',
+    '<div class="msg user">' +
+      '<div class="msg-avatar">U</div>' +
+      '<div class="msg-body">' +
+        '<div class="msg-name">You</div>' +
+        '<div class="msg-content">' + escHtml(text) + '</div>' +
+      '</div>' +
+    '</div>');
+  scrollBottom();
+}
+
+function appendError(msg) {
+  document.getElementById('messages').insertAdjacentHTML('beforeend',
+    '<div class="error-msg">' + escHtml(msg) + '</div>');
+  scrollBottom();
+}
+
+function scrollBottom() {
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/\n/g,'<br/>');
+}
+</script>
+</body>
+</html>
